@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Test notifications</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icone-180.png">
+<meta name="theme-color" content="#e84d8a">
+<style>
+body{font:18px/1.5 system-ui,sans-serif;background:#fff5f9;color:#3a2030;margin:0 auto;padding:32px 22px;max-width:480px}
+h1{font-size:26px}li{margin:10px 0}
+button{display:block;width:100%;padding:18px;margin:16px 0;border:0;border-radius:16px;background:#b8235f;color:#fff;font:bold 19px system-ui}
+textarea{width:100%;height:110px;box-sizing:border-box;font-size:16px}[hidden]{display:none!important}
+</style></head><body>
+<h1>Test notifications</h1>
+<div id="installer" hidden><p><b>D'abord, installe la page :</b></p>
+<ol id="ios" hidden><li>Ouvre cette page dans <b>Safari</b>.</li><li>Touche <b>Partager</b> (le carré avec la flèche).</li><li>Choisis <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li><li>Ferme Safari et ouvre <b>Test notif</b> depuis ton écran d'accueil.</li></ol>
+<ol id="android" hidden><li>Ouvre cette page dans <b>Chrome</b>.</li><li>Touche les <b>trois points</b> en haut à droite.</li><li>Choisis <b>Ajouter à l'écran d'accueil</b>, puis <b>Installer</b>.</li><li>Ouvre <b>Test notif</b> depuis ton écran d'accueil.</li></ol></div>
+<div id="pret" hidden><button id="abo" type="button">1. Activer les notifications</button>
+<div id="suite" hidden><button id="envoi" type="button">2. Envoyer mon code</button><label for="code">Le code à envoyer à la personne qui fait le test :</label><textarea id="code" readonly></textarea></div></div>
+<p id="etat" role="status"></p>
+<script src="cle.js"></script>
+<script>
+const $ = id => document.getElementById(id), dire = t => $('etat').textContent = t;
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const installe = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+$(installe ? 'pret' : 'installer').hidden = false; $(ios ? 'ios' : 'android').hidden = false;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => dire('Erreur : ' + e.message));
+const octets = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+function montrer(a) { $('code').value = JSON.stringify(a); $('suite').hidden = false; dire('Notifications activées. Envoie ton code.'); }
+if (installe && 'PushManager' in window) navigator.serviceWorker.ready.then(r => r.pushManager.getSubscription()).then(a => a && montrer(a));
+$('abo').onclick = async () => {
+  try {
+    if (!('PushManager' in window)) return dire('Ce téléphone ne propose pas les notifications ici. Sur iPhone, il faut iOS 16.4 ou plus récent. ' + navigator.userAgent);
+    if (await Notification.requestPermission() !== 'granted') return dire('Notifications refusées. Il faut les autoriser dans les réglages du téléphone.');
+    const r = await navigator.serviceWorker.ready;
+    montrer(await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: octets(CLE) }));
+  } catch (e) { dire('Erreur : ' + e.name + ' : ' + e.message); }
+};
+$('envoi').onclick = async () => {
+  const text = $('code').value;
+  try {
+    if (navigator.share) await navigator.share({ text });
+    else { await navigator.clipboard.writeText(text); dire('Code copié.'); }
+  } catch (e) { if (e.name !== 'AbortError') { $('code').select(); dire('Copie le code du cadre à la main.'); } }
+};
+</script></body></html>
