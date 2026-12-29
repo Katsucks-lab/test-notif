@@ -16,7 +16,8 @@ textarea{width:100%;height:110px;box-sizing:border-box;font-size:16px}[hidden]{d
 <ol id="ios" hidden><li>Ouvre cette page dans <b>Safari</b>.</li><li>Touche <b>Partager</b> (le carré avec la flèche).</li><li>Choisis <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.</li><li>Ferme Safari et ouvre <b>Test notif</b> depuis ton écran d'accueil.</li></ol>
 <ol id="android" hidden><li>Ouvre cette page dans <b>Chrome</b>.</li><li>Touche les <b>trois points</b> en haut à droite.</li><li>Choisis <b>Ajouter à l'écran d'accueil</b>, puis <b>Installer</b>.</li><li>Ouvre <b>Test notif</b> depuis ton écran d'accueil.</li></ol></div>
 <div id="pret" hidden><button id="abo" type="button">1. Activer les notifications</button>
-<div id="suite" hidden><button id="envoi" type="button">2. Envoyer mon code</button><label for="code">Le code à envoyer à la personne qui fait le test :</label><textarea id="code" readonly></textarea></div></div>
+<div id="suite" hidden><button id="envoi" type="button">2. Envoyer mon code</button><label for="code">Le code à envoyer à la personne qui fait le test :</label><textarea id="code" readonly></textarea><button id="local" type="button">3. Essai sur ce téléphone</button></div>
+<p id="recu"></p></div>
 <p id="etat" role="status"></p>
 <script src="cle.js"></script>
 <script>
@@ -35,6 +36,15 @@ $('abo').onclick = async () => {
     const r = await navigator.serviceWorker.ready;
     montrer(await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: octets(CLE) }));
   } catch (e) { dire('Erreur : ' + e.name + ' : ' + e.message); }
+};
+async function dernier() {
+  const r = await caches.match('dernier');
+  $('recu').textContent = 'Dernier message reçu : ' + (r ? await r.text() : 'aucun') + '. Autorisation : ' + (window.Notification ? Notification.permission : 'absente') + '.';
+}
+dernier(); document.addEventListener('visibilitychange', dernier);
+$('local').onclick = async () => {
+  try { await (await navigator.serviceWorker.ready).showNotification('Essai local', { body: 'Ce téléphone sait afficher les notifications.', icon: 'icone-192.png' }); dire('Essai lancé : une notification doit apparaître tout de suite.'); }
+  catch (e) { dire('Erreur : ' + e.name + ' : ' + e.message); }
 };
 $('envoi').onclick = async () => {
   const text = $('code').value;
